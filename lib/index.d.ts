@@ -6,7 +6,7 @@
  * model-callable tools, including one gated by human approval.
  * @module @potterhe/dsh-helloworld
  */
-import type { Context } from '@deepseek-ai/cordis';
+import type { Context, Volatile } from '@deepseek-ai/cordis';
 import z from '@deepseek-ai/schemastery';
 /** Cordis plugin name. */
 export declare const name = "hello-plugin";
@@ -16,9 +16,24 @@ export declare const inject: string[];
 export interface Config {
     /** Text printed when the plugin loads; also the default greeting of both tools. */
     message: string;
+    /**
+     * Prefix of the greeting when a name is given, editable live from the
+     * Plugins page in the Web UI. Defaults to `Hello`; at most 10 characters.
+     */
+    prefix: Volatile<string>;
 }
-/** Runtime schema for {@link Config}. */
-export declare const Config: z<Config>;
+/**
+ * Runtime schema for {@link Config}. The explicit schema type is inferred:
+ * `prefix` validates a plain string but resolves to a {@link Volatile}
+ * reference, so the input and output types of the schema differ.
+ */
+export declare const Config: z<Schemastery.ObjectS<NoInfer<{
+    message: z<string, string, "defined">;
+    prefix: z<string, string, "volatile-defined">;
+}>>, Schemastery.ObjectT<NoInfer<{
+    message: z<string, string, "defined">;
+    prefix: z<string, string, "volatile-defined">;
+}>>, "plain">;
 /**
  * Log the configured message when the loader activates this row, register the
  * `hello` and `approval_hello` tools, and gate the latter behind human approval.

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Hello World plugin",
+    "description": "Logs a greeting, registers the hello and approval_hello tools, and edits the greeting prefix from the Plugins page."
+  }
+}

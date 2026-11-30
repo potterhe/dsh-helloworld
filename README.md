@@ -5,7 +5,9 @@
 ```
 .
 ├── src/index.ts        # Host 插件源码（name + Config + apply + hello / approval_hello 工具）
+├── client.js           # Web 端半边：Plugins 页面该行的配置表单
 ├── lib/                # tsc 构建产物，随仓库提交
+├── locale/             # 插件标题/描述元数据（en.json、zh.json）
 ├── cordis.patch.yml    # bundle 层：插入 preset 和插件行
 ├── tsconfig.json       # TypeScript 构建配置
 └── skills/roll-dice/   # 示例 skill
@@ -19,7 +21,7 @@ npm run build      # src/index.ts -> lib/
 npm run typecheck
 ```
 
-`package.json` 的 `main`/`types` 分别指向 `lib/index.js` 与 `lib/index.d.ts`。`lib/` 是生成产物，但 git/Gitee 安装不会执行构建脚本，因此修改 `src/` 后必须重新构建并提交 `lib/`。`@deepseek-ai/cordis` 仅用于类型导入，声明为 peer/dev 依赖；`@deepseek-ai/schemastery` 用于声明插件配置 schema，声明为运行时依赖。
+`package.json` 的 `main`/`types` 分别指向 `lib/index.js` 与 `lib/index.d.ts`。`lib/` 是生成产物，但 git/Gitee 安装不会执行构建脚本，因此修改 `src/` 后必须重新构建并提交 `lib/`。`client.js` 是纯浏览器模块，不参与 tsc 构建、不引入新的 npm 依赖，修改后随包生效（安装或更新后需刷新页面）。`@deepseek-ai/cordis` 仅用于类型导入，声明为 peer/dev 依赖；`@deepseek-ai/schemastery` 用于声明插件配置 schema，声明为运行时依赖。
 
 ### 版本兼容
 
@@ -35,11 +37,12 @@ npm run typecheck
 
 ### 配置
 
-`hello-plugin` 支持一个字符串配置项，插件加载（`apply` 执行）时打印：
+`hello-plugin` 支持两个配置项：
 
 | 字段 | 类型 | 必填 | 说明 |
 | --- | --- | --- | --- |
-| `message` | `string` | 是 | 插件加载时打印的字符串；同时作为两个工具省略 `name` 时的问候语 |
+| `message` | `string` | 是 | 插件加载时打印的字符串；同时作为两个工具省略 `name` 时的回复 |
+| `prefix` | `string` | 否 | 工具带 `name` 时返回 `<prefix>, <name>!` 的前缀；默认 `Hello`，最长 10 个字符（按 UTF-16 长度计，中文 1、emoji 2），省略或为空白时回退 `Hello` |
 
 在 `cordis.patch.yml` 的插件行中通过 `config` 设置：
 
@@ -49,9 +52,20 @@ npm run typecheck
       name: '@potterhe/dsh-helloworld'
       config:
         message: Hello, world!
+        prefix: Hello
 ```
 
 loader 的覆盖语义是整体替换 `config`，因此在 profile 的 `cordis.patch.yml` 中覆盖 `hello` 行时也必须提供 `message`。修改 bundle 内的值后需要重装并重启，覆盖 profile 配置则由 loader 重新加载。
+
+#### 在 Web UI 中修改 `prefix`
+
+`prefix` 声明为 volatile 配置，可在 Plugins 页面在线修改，保存后立即作用于两个工具，不需要重启插件：
+
+1. 打开 Plugins 页面，进入 `@potterhe/dsh-helloworld` 的详情页。
+2. 在 `hello` 行点击“配置”（齿轮）。
+3. 修改“问候前缀”后点击“保存”。留空会回退为 `Hello`；超过 10 个字符会被配置校验拒绝，页面提示保存失败。
+
+表单读写的是 profile 的 `cordis.patch.yml`：首次保存会在其中新增或更新 `hello` 行的 `config`（包含 `message` 与 `prefix`）。如果 home 级 patch 或 `--patch` overlay 覆盖了同名字段，Host 会拒绝写入，页面保留草稿并提示失败。`message` 不是 volatile 字段，仍只能修改配置文件，改后重载插件生效。安装或更新 bundle 后需要刷新页面，Web 端配置页才会出现。
 
 ### 工具（Tool）
 
@@ -59,10 +73,10 @@ loader 的覆盖语义是整体替换 `config`，因此在 profile 的 `cordis.p
 
 | 工具 | 参数 | 行为 | 人工确认 |
 | --- | --- | --- | --- |
-| `hello` | `name`（`string`，可选） | 返回 `Hello, <name>!`；省略或为空白时返回配置的 `message` | 否 |
+| `hello` | `name`（`string`，可选） | 返回 `<prefix>, <name>!`（默认 `Hello, <name>!`）；省略或为空白时返回配置的 `message` | 否 |
 | `approval_hello` | 同上 | 与 `hello` 完全相同 | 是：每次调用先弹审批，允许后才执行 |
 
-两个工具都返回一个字符串，并以文本块呈现给模型；`name` 为问候对象，省略或为空白时返回配置的 `message`（默认 `Hello, world!`）。注册发生在 `apply` 执行时；由于 `hello` 行挂在 profile 根组合（见下方 bundle 说明），这些工具是全局注册，profile 下所有 preset 的模型都能看到并调用。
+两个工具都返回一个字符串，并以文本块呈现给模型；`name` 为问候对象，`prefix` 为可在线修改的问候前缀（默认 `Hello`），省略或为空白时返回配置的 `message`（默认 `Hello, world!`）。注册发生在 `apply` 执行时；由于 `hello` 行挂在 profile 根组合（见下方 bundle 说明），这些工具是全局注册，profile 下所有 preset 的模型都能看到并调用。
 
 在会话中可直接要求模型调用，例如：
 

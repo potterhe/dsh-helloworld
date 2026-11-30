@@ -7,7 +7,7 @@
  * @module @potterhe/dsh-helloworld
  */
 
-import type { Context } from '@deepseek-ai/cordis'
+import type { Context, Volatile } from '@deepseek-ai/cordis'
 import { defineTool, type PreToolDecision } from '@deepseek-ai/dsh-tools'
 import z from '@deepseek-ai/schemastery'
 
@@ -27,11 +27,21 @@ const APPROVAL_HELLO_TOOL_NAME = 'approval_hello'
 export interface Config {
   /** Text printed when the plugin loads; also the default greeting of both tools. */
   message: string
+  /**
+   * Prefix of the greeting when a name is given, editable live from the
+   * Plugins page in the Web UI. Defaults to `Hello`; at most 10 characters.
+   */
+  prefix: Volatile<string>
 }
 
-/** Runtime schema for {@link Config}. */
-export const Config: z<Config> = z.object({
+/**
+ * Runtime schema for {@link Config}. The explicit schema type is inferred:
+ * `prefix` validates a plain string but resolves to a {@link Volatile}
+ * reference, so the input and output types of the schema differ.
+ */
+export const Config = z.object({
   message: z.string().required(),
+  prefix: z.string().max(10).default('Hello').volatile(),
 })
 
 /**
@@ -42,6 +52,9 @@ export const Config: z<Config> = z.object({
  */
 export function apply(ctx: Context, config: Config): void {
   console.log(`[hello-plugin] plugin loaded! ${config.message}`)
+
+  /** Current greeting prefix; a blank value falls back to the default and edits apply live. */
+  const greetingPrefix = () => config.prefix.get().trim() || 'Hello'
 
   /** Build one greeting tool; both tools share the same behavior. */
   const greetingTool = (toolName: string, description: string) => defineTool({
@@ -56,7 +69,7 @@ export function apply(ctx: Context, config: Config): void {
     },
     async execute(args) {
       const target = args.name?.trim()
-      return target ? `Hello, ${target}!` : config.message
+      return target ? `${greetingPrefix()}, ${target}!` : config.message
     },
   })
 
@@ -83,5 +96,15 @@ export function apply(ctx: Context, config: Config): void {
         zh: '是否允许 approval_hello 工具返回问候语？',
       },
     }
+  })
+
+  // This plugin ships its own configuration page on the Plugins page, so it
+  // opts out of an auto-generated page while keeping the settings form served.
+  // `settings` is optional: without it the plugin still registers its tools.
+  ctx.inject(['settings'], (child) => {
+    const settings = child.get('settings') as {
+      configure(presentation: { auto?: boolean }, owner: unknown): () => void
+    }
+    child.effect(() => settings.configure({ auto: false }, ctx.fiber))
   })
 }

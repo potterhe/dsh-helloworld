@@ -24,3 +24,4 @@
     name: '@potterhe/dsh-helloworld'
     config:
       message: 'Hello, world!'
+      prefix: Hello

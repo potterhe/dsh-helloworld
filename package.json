@@ -1,15 +1,26 @@
 {
   "name": "@potterhe/dsh-helloworld",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "description": "Hello World bundle and preset example for DeepSeek Harness.",
   "private": true,
   "type": "module",
   "main": "lib/index.js",
   "types": "lib/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./lib/index.d.ts",
+      "default": "./lib/index.js"
+    },
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./package.json": "./package.json"
+  },
   "files": [
     "lib",
     "src",
+    "client.js",
     "cordis.patch.yml",
+    "locale",
     "skills",
     "README.md",
     "LICENSE"
@@ -47,6 +58,12 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
+      ]
     }
   }
 }

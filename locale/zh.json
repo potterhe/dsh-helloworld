@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Hello World 插件",
+    "description": "加载时打印问候，注册 hello 与 approval_hello 工具，并可在 Plugins 页面修改问候前缀。"
+  }
+}
